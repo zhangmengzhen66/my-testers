@@ -339,6 +339,9 @@ jobs:
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
+          FORCE_PROMPT_CACHING_5M: ${{ vars.FORCE_PROMPT_CACHING_5M }}
+          CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: '1'
+          CLAUDE_CODE_DISABLE_1M_CONTEXT: '1'
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
@@ -467,6 +470,9 @@ jobs:
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
+          FORCE_PROMPT_CACHING_5M: ${{ vars.FORCE_PROMPT_CACHING_5M }}
+          CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: '1'
+          CLAUDE_CODE_DISABLE_1M_CONTEXT: '1'
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
@@ -542,6 +548,9 @@ jobs:
           WEB_URL: ${{ inputs.web_url }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
+          FORCE_PROMPT_CACHING_5M: ${{ vars.FORCE_PROMPT_CACHING_5M }}
+          CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: '1'
+          CLAUDE_CODE_DISABLE_1M_CONTEXT: '1'
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
