@@ -6,16 +6,21 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: Check key and connectivity
+      - name: Find a working free vision model
         env:
           KEY: ${{ secrets.LLM_API_KEY }}
         run: |
-          echo "keylen=${#KEY}"
-          echo "has_prefix=$(printf '%s' "$KEY" | grep -c '^sk-or-v1-' || true)"
-          echo "===== request with stored key ====="
-          curl -sS -w "\nHTTP_CODE=%{http_code}\n" -X POST \
-            "https://openrouter.ai/api/v1/chat/completions" \
-            -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
-            -d '{"model":"google/gemma-4-31b-it:free","max_tokens":32,"messages":[{"role":"user","content":"reply ok"}]}' \
-            | head -c 1500
-          echo
+          for MODEL in \
+            "nvidia/nemotron-3.5-super-vl:free" \
+            "google/gemma-4-26b-a4b-it:free" \
+            "meta/muse-ember-1.1:free" \
+            "openrouter/free" \
+            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"; do
+            CODE=$(curl -sS -o /tmp/resp.json -w "%{http_code}" -X POST \
+              "https://openrouter.ai/api/v1/chat/completions" \
+              -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+              -d "{\"model\":\"$MODEL\",\"max_tokens\":16,\"messages\":[{\"role\":\"user\",\"content\":\"reply ok\"}]}")
+            INFO=$(head -c 300 /tmp/resp.json | tr -d '\n')
+            echo "MODEL=$MODEL HTTP=$CODE BODY=$INFO"
+            echo "---"
+          done
