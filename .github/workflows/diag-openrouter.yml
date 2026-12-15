@@ -12,33 +12,27 @@ jobs:
         run: |
           MODEL="google/gemma-4-31b-it:free"
           BASE="https://openrouter.ai"
-          probe() {
-            label="$1"; shift
-            echo "===== $label ====="
-            curl -sS -w "\nHTTP_CODE=%{http_code}\n" "$@" | head -c 1200
-            echo; echo
-          }
-          echo "key_prefix=${KEY:0:12} keylen=${#KEY}"
+          echo "keylen=${#KEY}"
+          echo "first3=$(printf '%s' "$KEY" | cut -c1-3)"
+          echo "contains_sk_or=$(printf '%s' "$KEY" | grep -c 'sk-or' || true)"
 
-          probe "1) anthropic path + Bearer" \
-            -X POST "$BASE/api/v1/messages" \
+          echo "===== A) real key, openai path, with headers ====="
+          curl -sS -i -X POST "$BASE/api/v1/chat/completions" \
             -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
-            -H "anthropic-version: 2023-06-01" \
-            -d "{\"model\":\"$MODEL\",\"max_tokens\":64,\"messages\":[{\"role\":\"user\",\"content\":\"reply ok\"}]}"
+            -d "{\"model\":\"$MODEL\",\"max_tokens\":32,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}" \
+            | head -c 2000
+          echo; echo
 
-          probe "2) anthropic path + x-api-key" \
-            -X POST "$BASE/api/v1/messages" \
-            -H "x-api-key: $KEY" -H "Content-Type: application/json" \
-            -H "anthropic-version: 2023-06-01" \
-            -d "{\"model\":\"$MODEL\",\"max_tokens\":64,\"messages\":[{\"role\":\"user\",\"content\":\"reply ok\"}]}"
+          echo "===== B) fake key, openai path, with headers ====="
+          curl -sS -i -X POST "$BASE/api/v1/chat/completions" \
+            -H "Authorization: Bearer sk-or-v1-fakefakefake" -H "Content-Type: application/json" \
+            -d "{\"model\":\"$MODEL\",\"max_tokens\":32,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}" \
+            | head -c 2000
+          echo; echo
 
-          probe "3) anthropic path + tools" \
-            -X POST "$BASE/api/v1/messages" \
-            -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
-            -H "anthropic-version: 2023-06-01" \
-            -d "{\"model\":\"$MODEL\",\"max_tokens\":64,\"tools\":[{\"name\":\"echo\",\"description\":\"echo\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"string\"}}}}],\"messages\":[{\"role\":\"user\",\"content\":\"reply ok\"}]}"
-
-          probe "4) openai path control" \
-            -X POST "$BASE/api/v1/chat/completions" \
-            -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
-            -d "{\"model\":\"$MODEL\",\"max_tokens\":64,\"messages\":[{\"role\":\"user\",\"content\":\"reply ok\"}]}"
+          echo "===== C) no auth header ====="
+          curl -sS -i -X POST "$BASE/api/v1/chat/completions" \
+            -H "Content-Type: application/json" \
+            -d "{\"model\":\"$MODEL\",\"max_tokens\":32,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}" \
+            | head -c 2000
+          echo; echo
