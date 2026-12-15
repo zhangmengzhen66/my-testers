@@ -30,7 +30,9 @@ if [ -n "${LLM_BASE_URL:-}" ]; then
            ANTHROPIC_DEFAULT_HAIKU_MODEL CLAUDE_CODE_SUBAGENT_MODEL; do
     export "$v=$MODEL"
   done
-  export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 API_TIMEOUT_MS="${API_TIMEOUT_MS:-600000}"
+  # Gateways (OpenRouter etc.) may reject the tool-search fields Claude Code
+  # sends by default since 2.1.304. Disable them for third-party endpoints.
+  export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 API_TIMEOUT_MS="${API_TIMEOUT_MS:-600000}" ENABLE_TOOL_SEARCH=false
   llm_host=${LLM_BASE_URL#*://}; llm_host=${llm_host%%/*}
   echo "Model $MODEL through ${llm_host##*@}"
 fi
