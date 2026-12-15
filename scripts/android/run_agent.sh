@@ -119,6 +119,11 @@ export ECR_REAL_ADB
 # Read is the files the briefs name (not the workspace: .git/config holds a token), writes stay
 # in results/. No `cat`: Read covers the same files.
 ALLOWED="Bash(adb:*),Bash(python3 scripts/android/screen.py:*),Bash(python3 scripts/android/type.py:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF.md),Read(briefs/**),Read(personas.json),Read(bug_report.md),Read(results/**),Write(./results/**),Edit(./results/**)"
+# Optional test credentials, passed only as secrets and written inside results/
+# (encrypted with the report, never in the public log). The agent reads this file.
+if [ -n "${TEST_ACCOUNT:-}" ] || [ -n "${TEST_PASSWORD:-}" ]; then
+  printf 'account=%s\npassword=%s\n' "${TEST_ACCOUNT:-}" "${TEST_PASSWORD:-}" > results/credentials.txt
+fi
 SETTINGS="Device: ${DEVICE}, font scale x${FONT_SCALE:-1.0}, theme ${THEME:-light}${A11Y}, language $LOCALE."
 CODE=0
 # The map maker's agent, for the forms the robot could not pass: map_agent <model> <folder>
