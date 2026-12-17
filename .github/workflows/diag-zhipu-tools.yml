@@ -1,0 +1,32 @@
+name: diag-zhipu-tools
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe zhipu free vision models for tool calling
+        env:
+          ZKEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          echo "key_len=${#ZKEY}"
+          for model in glm-4v-flash glm-4.5v glm-4.6v-flash glm-4-flash; do
+            echo "===== $model ====="
+            body=$(printf '{"model":"%s","max_tokens":300,"tools":[{"name":"get_weather","description":"Get weather of a city","input_schema":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}],"messages":[{"role":"user","content":"Use the get_weather tool to check the weather in Beijing."}]}' "$model")
+            resp=$(curl -sS --max-time 40 https://open.bigmodel.cn/api/anthropic/v1/messages \
+              -H "Authorization: Bearer $ZKEY" \
+              -H "x-api-key: $ZKEY" \
+              -H "anthropic-version: 2023-06-01" \
+              -H "content-type: application/json" \
+              -d "$body")
+            printf '%s' "$resp" | head -c 900
+            echo ""
+            if printf '%s' "$resp" | grep -q 'tool_use'; then
+              echo "==> $model : TOOLS_OK"
+            elif printf '%s' "$resp" | grep -q '"error"'; then
+              echo "==> $model : API_ERROR"
+            else
+              echo "==> $model : NO_TOOLS"
+            fi
+          done
