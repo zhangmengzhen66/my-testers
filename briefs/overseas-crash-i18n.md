@@ -1,5 +1,16 @@
 # Test brief — HmSmartHome Overseas edition (crash + localization)
 
+## EXECUTION RULE — READ FIRST, DO NOT SKIP
+This file is ONLY the task description. Reading it is NOT the task and NOT the answer.
+After reading it you MUST immediately start operating the phone with your tools. Do NOT
+end your turn, do NOT reply with a summary of this brief, and do NOT stop until you have:
+1. taken at least 20 numbered screenshots with `python3 scripts/android/screen.py results/<persona> NN`,
+2. logged in and visited the main screens, and
+3. written `results/<persona>/report.md` and `results/<persona>/findings.json`.
+Your very first tool call after reading this file must be
+`python3 scripts/android/screen.py results/<persona> 01`. If you stop before doing these,
+the whole test fails. Keep going action by action; never stop to summarize.
+
 You are testing the **overseas build** of HmSmartHome (`com.heiman.HmSmartHome`, v1.3.7).
 Your device's language is set to the locale in `personas.json` for your persona. The
 app's login region must be set to **China** — do not switch it to another region.
