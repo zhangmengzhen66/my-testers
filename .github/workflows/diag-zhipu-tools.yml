@@ -6,27 +6,84 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe zhipu free vision models for tool calling
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Probe zhipu models for vision + tool calling
         env:
           ZKEY: ${{ secrets.LLM_API_KEY }}
         run: |
-          echo "key_len=${#ZKEY}"
-          for model in glm-4v-flash glm-4.5v glm-4.6v-flash glm-4-flash; do
-            echo "===== $model ====="
-            body=$(printf '{"model":"%s","max_tokens":300,"tools":[{"name":"get_weather","description":"Get weather of a city","input_schema":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}],"messages":[{"role":"user","content":"Use the get_weather tool to check the weather in Beijing."}]}' "$model")
-            resp=$(curl -sS --max-time 40 https://open.bigmodel.cn/api/anthropic/v1/messages \
-              -H "Authorization: Bearer $ZKEY" \
-              -H "x-api-key: $ZKEY" \
-              -H "anthropic-version: 2023-06-01" \
-              -H "content-type: application/json" \
-              -d "$body")
-            printf '%s' "$resp" | head -c 900
-            echo ""
-            if printf '%s' "$resp" | grep -q 'tool_use'; then
-              echo "==> $model : TOOLS_OK"
-            elif printf '%s' "$resp" | grep -q '"error"'; then
-              echo "==> $model : API_ERROR"
-            else
-              echo "==> $model : NO_TOOLS"
-            fi
-          done
+          python3 - <<'PY'
+          import os, json, urllib.request
+
+          key = os.environ['ZKEY']
+          print('key_len=', len(key), 'prefix=', key[:8])
+          URL = 'https://open.bigmodel.cn/api/anthropic/v1/messages'
+
+          TOOLS = [{
+              "name": "get_weather",
+              "description": "Get the current weather of a city. You MUST call this tool to answer.",
+              "input_schema": {
+                  "type": "object",
+                  "properties": {"city": {"type": "string"}},
+                  "required": ["city"],
+              },
+          }]
+
+          # tiny 1x1 red PNG
+          PNG = ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8Dw"
+                 "HwAFAAH/q842iQAAAABJRU5ErkJggg==")
+
+          def call(model, messages, tools=None):
+              body = {"model": model, "max_tokens": 300, "messages": messages}
+              if tools:
+                  body["tools"] = tools
+              req = urllib.request.Request(
+                  URL,
+                  data=json.dumps(body).encode(),
+                  headers={
+                      "Authorization": "Bearer " + key,
+                      "x-api-key": key,
+                      "anthropic-version": "2023-06-01",
+                      "content-type": "application/json",
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=45) as r:
+                      return json.loads(r.read()), None
+              except urllib.error.HTTPError as e:
+                  raw = e.read().decode(errors="ignore")
+                  try:
+                      return None, json.loads(raw).get("error", {}).get("message", raw)[:100]
+                  except Exception:
+                      return None, raw[:100]
+              except Exception as e:
+                  return None, str(e)[:100]
+
+          models = ["glm-4.5-air", "glm-4.6-flash", "glm-4.1v-thinking-flash",
+                    "glm-4v-flash", "glm-4-flash", "glm-4.5v", "glm-4.6v-flash"]
+
+          print("model | TOOL_CALL | VISION")
+          print("------|-----------|------")
+          for m in models:
+              # tool call test - force use via system prompt
+              r1, e1 = call(m, [
+                  {"role": "system", "content": "You MUST use the get_weather tool. Never answer from memory."},
+                  {"role": "user", "content": "What is the weather in Beijing? Call get_weather now."},
+              ], TOOLS)
+              tool = False
+              if r1:
+                  tool = r1.get("stop_reason") == "tool_use" or any(
+                      c.get("type") == "tool_use" for c in r1.get("content", []))
+              # vision test
+              r2, e2 = call(m, [
+                  {"role": "user", "content": [
+                      {"type": "image", "source": {"type": "base64",
+                       "media_type": "image/png", "data": PNG}},
+                      {"type": "text", "text": "What color is this image? One word."},
+                  ]},
+              ])
+              vision = bool(r2 and r2.get("content"))
+              print(f"{m} | {tool} | {vision}   (tool_err={e1 or '-'} | vis_err={e2 or '-'})")
+          print("DONE")
+          PY
